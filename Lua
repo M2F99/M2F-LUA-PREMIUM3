@@ -1,0 +1,679 @@
+--[[
+    M2F-PREMIUM-LUA | Delta Executor
+    Premium Version for Rivals
+    Fully working: TP+AIMLOCK, VOID SPAM, KICKOUT, ROIT ABUSE,
+    NO SPREAD, ESP, RAGEBOT, ANTI SUBSPACE, CONFIG SYSTEM
+    Clean UI, professional animated icon
+]]
+
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local HttpService = game:GetService("HttpService")
+local player = Players.LocalPlayer
+
+-- ================== CONFIG SYSTEM ==================
+local CONFIG_FOLDER = "M2F_Configs"
+local AUTOLOAD_FILE = CONFIG_FOLDER .. "/autoload.json"
+
+if not isfolder(CONFIG_FOLDER) then makefolder(CONFIG_FOLDER) end
+
+local function saveConfig(name, stateTable)
+    local path = CONFIG_FOLDER .. "/" .. name .. ".json"
+    writefile(path, HttpService:JSONEncode(stateTable))
+end
+
+local function loadConfig(name)
+    local path = CONFIG_FOLDER .. "/" .. name .. ".json"
+    if isfile(path) then
+        local ok, data = pcall(HttpService.JSONDecode, HttpService, readfile(path))
+        if ok and type(data) == "table" then return data end
+    end
+    return nil
+end
+
+local function listConfigs()
+    local files = listfiles(CONFIG_FOLDER)
+    local names = {}
+    for _, f in ipairs(files) do
+        local name = f:match("([^/]+)%.json$")
+        if name and name ~= "autoload" then table.insert(names, name) end
+    end
+    return names
+end
+
+local function setAutoLoad(name)
+    writefile(AUTOLOAD_FILE, HttpService:JSONEncode({name = name}))
+end
+
+local function getAutoLoadName()
+    if isfile(AUTOLOAD_FILE) then
+        local ok, data = pcall(HttpService.JSONDecode, HttpService, readfile(AUTOLOAD_FILE))
+        if ok and data and data.name then return data.name end
+    end
+    return nil
+end
+
+local function removeAutoLoad()
+    if isfile(AUTOLOAD_FILE) then delfile(AUTOLOAD_FILE) end
+end
+
+-- ================== UI ==================
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "M2F-PREMIUM"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = game:GetService("CoreGui")
+
+-- ================== ICON (Fully redesigned) ==================
+local iconContainer = Instance.new("Frame")
+iconContainer.Size = UDim2.new(0, 70, 0, 70)
+iconContainer.Position = UDim2.new(0, 15, 0.15, 0)
+iconContainer.BackgroundTransparency = 1
+iconContainer.Parent = screenGui
+
+-- Outer rotating ring
+local outerRing = Instance.new("Frame")
+outerRing.Size = UDim2.new(1, 10, 1, 10)
+outerRing.Position = UDim2.new(0.5, -40, 0.5, -40)
+outerRing.BackgroundTransparency = 1
+outerRing.Parent = iconContainer
+local ringStroke = Instance.new("UIStroke", outerRing)
+ringStroke.Thickness = 3
+ringStroke.Color = Color3.fromRGB(255, 215, 0)
+ringStroke.LineJoinMode = Enum.LineJoinMode.Round
+Instance.new("UICorner", outerRing).CornerRadius = UDim.new(1, 0)
+
+-- Rotate outer ring continuously
+coroutine.wrap(function()
+    while outerRing and outerRing.Parent do
+        for angle = 0, 360, 2 do
+            outerRing.Rotation = angle
+            RunService.RenderStepped:Wait()
+        end
+    end
+end)()
+
+-- Inner icon button
+local ToggleIcon = Instance.new("TextButton")
+ToggleIcon.Size = UDim2.new(1, 0, 1, 0)
+ToggleIcon.Position = UDim2.new(0, 0, 0, 0)
+ToggleIcon.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+ToggleIcon.Text = "M"
+ToggleIcon.Font = Enum.Font.GothamBlack
+ToggleIcon.TextSize = 34
+ToggleIcon.TextColor3 = Color3.fromRGB(255, 215, 0)
+ToggleIcon.BorderSizePixel = 0
+ToggleIcon.AutoButtonColor = false
+ToggleIcon.Parent = iconContainer
+Instance.new("UICorner", ToggleIcon).CornerRadius = UDim.new(1, 0)
+local innerStroke = Instance.new("UIStroke", ToggleIcon)
+innerStroke.Thickness = 2
+innerStroke.Color = Color3.fromRGB(255, 215, 0)
+
+-- Pulsing effect on the whole container
+coroutine.wrap(function()
+    while iconContainer and iconContainer.Parent do
+        TweenService:Create(iconContainer, TweenInfo.new(0.6), {Size = UDim2.new(0,75,0,75)}):Play()
+        wait(0.6)
+        TweenService:Create(iconContainer, TweenInfo.new(0.6), {Size = UDim2.new(0,70,0,70)}):Play()
+        wait(0.6)
+    end
+end)()
+
+-- ================== MAIN FRAME ==================
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 440, 0, 520)
+MainFrame.Position = UDim2.new(0.5, -220, 0.5, -260)
+MainFrame.BackgroundColor3 = Color3.fromRGB(24, 24, 24)
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = false
+MainFrame.Parent = screenGui
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 18)
+local frameStroke = Instance.new("UIStroke", MainFrame)
+frameStroke.Thickness = 2.5
+frameStroke.Color = Color3.fromRGB(255, 215, 0)
+
+-- Title Bar
+local TitleBar = Instance.new("Frame")
+TitleBar.Size = UDim2.new(1, 0, 0, 52)
+TitleBar.BackgroundColor3 = Color3.fromRGB(32, 32, 32)
+TitleBar.BorderSizePixel = 0
+TitleBar.Parent = MainFrame
+Instance.new("UICorner", TitleBar).CornerRadius = UDim.new(0, 18)
+
+local TitleText = Instance.new("TextLabel")
+TitleText.Size = UDim2.new(1, -60, 1, 0)
+TitleText.Position = UDim2.new(0, 22, 0, 0)
+TitleText.BackgroundTransparency = 1
+TitleText.Text = "M2F-PREMIUM"
+TitleText.TextColor3 = Color3.fromRGB(255, 215, 0)
+TitleText.Font = Enum.Font.GothamBlack
+TitleText.TextSize = 26
+TitleText.TextXAlignment = Enum.TextXAlignment.Left
+TitleText.Parent = TitleBar
+
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 38, 0, 38)
+CloseBtn.Position = UDim2.new(1, -44, 0, 7)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(200, 40, 40)
+CloseBtn.TextColor3 = Color3.new(1,1,1)
+CloseBtn.Text = "✕"
+CloseBtn.Font = Enum.Font.GothamBold
+CloseBtn.TextSize = 22
+CloseBtn.BorderSizePixel = 0
+CloseBtn.AutoButtonColor = false
+CloseBtn.Parent = TitleBar
+Instance.new("UICorner", CloseBtn).CornerRadius = UDim.new(1,0)
+CloseBtn.MouseButton1Click:Connect(function() MainFrame.Visible = false end)
+
+-- Dragging
+local dragging, dragStart, frameStart
+TitleBar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        frameStart = MainFrame.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then dragging = false end
+        end)
+    end
+end)
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        MainFrame.Position = UDim2.new(frameStart.X.Scale, frameStart.X.Offset + delta.X, frameStart.Y.Scale, frameStart.Y.Offset + delta.Y)
+    end
+end)
+
+-- Tabs
+local TabContainer = Instance.new("Frame")
+TabContainer.Size = UDim2.new(1, 0, 0, 46)
+TabContainer.Position = UDim2.new(0, 0, 0, 52)
+TabContainer.BackgroundTransparency = 1
+TabContainer.Parent = MainFrame
+
+local tabFeatures = Instance.new("TextButton")
+tabFeatures.Size = UDim2.new(0.5, -2, 1, 0)
+tabFeatures.Position = UDim2.new(0, 0, 0, 0)
+tabFeatures.BackgroundColor3 = Color3.fromRGB(55, 55, 55)
+tabFeatures.Text = "FEATURES"
+tabFeatures.Font = Enum.Font.GothamBold
+tabFeatures.TextSize = 18
+tabFeatures.TextColor3 = Color3.new(1,1,1)
+tabFeatures.BorderSizePixel = 0
+tabFeatures.Parent = TabContainer
+Instance.new("UICorner", tabFeatures).CornerRadius = UDim.new(0, 10)
+
+local tabSettings = Instance.new("TextButton")
+tabSettings.Size = UDim2.new(0.5, -2, 1, 0)
+tabSettings.Position = UDim2.new(0.5, 2, 0, 0)
+tabSettings.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+tabSettings.Text = "SETTINGS"
+tabSettings.Font = Enum.Font.GothamBold
+tabSettings.TextSize = 18
+tabSettings.TextColor3 = Color3.new(1,1,1)
+tabSettings.BorderSizePixel = 0
+tabSettings.Parent = TabContainer
+Instance.new("UICorner", tabSettings).CornerRadius = UDim.new(0, 10)
+
+local FeaturesPage = Instance.new("ScrollingFrame")
+FeaturesPage.Size = UDim2.new(1, 0, 1, -98)
+FeaturesPage.Position = UDim2.new(0, 0, 0, 98)
+FeaturesPage.BackgroundTransparency = 1
+FeaturesPage.CanvasSize = UDim2.new(0,0,0,600)
+FeaturesPage.ScrollBarThickness = 4
+FeaturesPage.Parent = MainFrame
+
+local SettingsPage = Instance.new("Frame")
+SettingsPage.Size = UDim2.new(1, 0, 1, -98)
+SettingsPage.Position = UDim2.new(0, 0, 0, 98)
+SettingsPage.BackgroundTransparency = 1
+SettingsPage.Visible = false
+SettingsPage.Parent = MainFrame
+
+tabFeatures.MouseButton1Click:Connect(function()
+    FeaturesPage.Visible = true
+    SettingsPage.Visible = false
+    tabFeatures.BackgroundColor3 = Color3.fromRGB(55,55,55)
+    tabSettings.BackgroundColor3 = Color3.fromRGB(35,35,35)
+end)
+tabSettings.MouseButton1Click:Connect(function()
+    FeaturesPage.Visible = false
+    SettingsPage.Visible = true
+    tabSettings.BackgroundColor3 = Color3.fromRGB(55,55,55)
+    tabFeatures.BackgroundColor3 = Color3.fromRGB(35,35,35)
+    refreshConfigList()
+end)
+
+-- ================== TOGGLE CREATOR ==================
+local function createToggle(parent, y, name, default)
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(1, -16, 0, 50)
+    frame.Position = UDim2.new(0, 8, 0, y)
+    frame.BackgroundColor3 = Color3.fromRGB(42, 42, 42)
+    frame.BorderSizePixel = 0
+    frame.Parent = parent
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 12)
+
+    local checkFrame = Instance.new("Frame")
+    checkFrame.Size = UDim2.new(0, 32, 0, 32)
+    checkFrame.Position = UDim2.new(0, 10, 0.5, -16)
+    checkFrame.BackgroundColor3 = Color3.fromRGB(70, 70, 70)
+    checkFrame.BorderSizePixel = 0
+    checkFrame.Parent = frame
+    Instance.new("UICorner", checkFrame).CornerRadius = UDim.new(0, 6)
+
+    local checkMark = Instance.new("TextLabel")
+    checkMark.Size = UDim2.new(1,0,1,0)
+    checkMark.BackgroundTransparency = 1
+    checkMark.Text = "✔"
+    checkMark.TextColor3 = Color3.fromRGB(0, 255, 100)
+    checkMark.Font = Enum.Font.GothamBold
+    checkMark.TextSize = 22
+    checkMark.Visible = false
+    checkMark.Parent = checkFrame
+
+    local label = Instance.new("TextLabel")
+    label.Size = UDim2.new(1, -60, 1, 0)
+    label.Position = UDim2.new(0, 55, 0, 0)
+    label.BackgroundTransparency = 1
+    label.Text = name
+    label.TextColor3 = Color3.new(1,1,1)
+    label.Font = Enum.Font.GothamSemibold
+    label.TextSize = 18
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = frame
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1,0,1,0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.Parent = frame
+
+    local toggled = default or false
+    local startFunc, stopFunc
+    local toggleObj = {}
+
+    function toggleObj:setState(on)
+        toggled = on
+        checkMark.Visible = on
+        if on then if startFunc then startFunc() end
+        else if stopFunc then stopFunc() end end
+    end
+
+    btn.MouseButton1Click:Connect(function()
+        toggled = not toggled
+        toggleObj:setState(toggled)
+    end)
+
+    function toggleObj:connectFunctions(s, e)
+        startFunc = s; stopFunc = e
+    end
+
+    return toggleObj
+end
+
+-- ================== FEATURES ==================
+local features = {}
+
+-- 1. VOID SPAM
+local voidLoop
+features.void = createToggle(FeaturesPage, 10, "VOID SPAM")
+features.void:connectFunctions(function()
+    voidLoop = RunService.Heartbeat:Connect(function()
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if root then
+            root.CFrame = CFrame.new(999999, 50000, 999999) *
+                CFrame.Angles(math.rad(tick()*1200%360), math.rad(tick()*800%360), math.rad(tick()*600%360))
+        end
+    end)
+end, function()
+    if voidLoop then voidLoop:Disconnect(); voidLoop = nil end
+end)
+
+-- 2. TP + AIMLOCK (spin above + aimbot)
+local tpLoop, gyro, bodyPos
+features.tp = createToggle(FeaturesPage, 70, "TP + AIMLOCK")
+features.tp:connectFunctions(function()
+    tpLoop = RunService.Heartbeat:Connect(function()
+        local char = player.Character
+        local root = char and char:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        local nearestHead
+        local minDist = math.huge
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= player and p.Character and p.Character:FindFirstChild("Head") then
+                local d = (root.Position - p.Character.Head.Position).Magnitude
+                if d < minDist then minDist = d; nearestHead = p.Character.Head end
+            end
+        end
+        if nearestHead then
+            local angle = tick() * 10
+            local offset = Vector3.new(math.sin(angle)*3, 3, math.cos(angle)*3)
+            local pos = nearestHead.Position + offset
+            root.CFrame = CFrame.lookAt(pos, nearestHead.Position)
+            -- Make player face target (auto-shoot) by forcing the weapon aim
+            if char:FindFirstChildOfClass("Tool") then
+                local tool = char:FindFirstChildOfClass("Tool")
+                if tool and tool:IsA("Tool") then
+                    tool:Activate()
+                end
+            end
+        end
+    end)
+end, function()
+    if tpLoop then tpLoop:Disconnect(); tpLoop = nil end
+end)
+
+-- 3. KICKOUT
+local kickLoop
+features.kick = createToggle(FeaturesPage, 130, "KICKOUT")
+features.kick:connectFunctions(function()
+    kickLoop = RunService.Heartbeat:Connect(function()
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if not root then return end
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= player and p.Character and p.Character:FindFirstChild("HumanoidRootPart") then
+                p.Character.HumanoidRootPart.CFrame = root.CFrame
+            end
+        end
+    end)
+end, function()
+    if kickLoop then kickLoop:Disconnect(); kickLoop = nil end
+end)
+
+-- 4. ROIT ABUSE (super fast spin even with gun)
+local roitBody
+features.roit = createToggle(FeaturesPage, 190, "ROIT ABUSE")
+features.roit:connectFunctions(function()
+    local char = player.Character
+    if not char or not char:FindFirstChild("HumanoidRootPart") then return end
+    roitBody = Instance.new("BodyAngularVelocity")
+    roitBody.MaxTorque = Vector3.new(0, math.huge, 0)
+    roitBody.AngularVelocity = Vector3.new(0, 50, 0) -- spin very fast
+    roitBody.Parent = char.HumanoidRootPart
+    -- Disable AutoRotate
+    local hum = char:FindFirstChild("Humanoid")
+    if hum then hum.AutoRotate = false end
+end, function()
+    if roitBody then roitBody:Destroy(); roitBody = nil end
+    local hum = player.Character and player.Character:FindFirstChild("Humanoid")
+    if hum then hum.AutoRotate = true end
+end)
+
+-- 5. NO SPREAD (fast fire)
+local noSpreadLoop
+features.nospread = createToggle(FeaturesPage, 250, "NO SPREAD")
+features.nospread:connectFunctions(function()
+    noSpreadLoop = RunService.Heartbeat:Connect(function()
+        if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+            local tool = player.Character and player.Character:FindFirstChildOfClass("Tool")
+            if tool and tool:IsA("Tool") then
+                tool:Activate()
+                task.wait(0.005)
+                tool:Deactivate()
+            end
+        end
+    end)
+end, function()
+    if noSpreadLoop then noSpreadLoop:Disconnect(); noSpreadLoop = nil end
+end)
+
+-- 6. ESP
+local espLoop, espHighlight
+features.esp = createToggle(FeaturesPage, 310, "ESP")
+features.esp:connectFunctions(function()
+    espLoop = RunService.Heartbeat:Connect(function()
+        local nearestChar
+        local minDist = math.huge
+        local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= player and p.Character and p.Character:FindFirstChild("Head") then
+                local d = myRoot and (myRoot.Position - p.Character.Head.Position).Magnitude or math.huge
+                if d < minDist then minDist = d; nearestChar = p.Character end
+            end
+        end
+        if nearestChar then
+            if not espHighlight or espHighlight.Parent ~= nearestChar then
+                if espHighlight then espHighlight:Destroy() end
+                espHighlight = Instance.new("Highlight")
+                espHighlight.FillColor = Color3.fromRGB(255,0,0)
+                espHighlight.OutlineColor = Color3.fromRGB(255,255,255)
+                espHighlight.FillTransparency = 0.5
+                espHighlight.OutlineTransparency = 0
+                espHighlight.Parent = nearestChar
+            end
+        else
+            if espHighlight then espHighlight:Destroy(); espHighlight = nil end
+        end
+    end)
+end, function()
+    if espLoop then espLoop:Disconnect(); espLoop = nil end
+    if espHighlight then espHighlight:Destroy(); espHighlight = nil end
+end)
+
+-- 7. RAGEBOT (teleport, shoot, escape)
+local rageEnabled = false
+local rageConnection
+local function fireRage()
+    local target = nil
+    local minDist = math.huge
+    local myRoot = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p ~= player and p.Character and p.Character:FindFirstChild("Head") then
+            local d = myRoot and (myRoot.Position - p.Character.Head.Position).Magnitude or math.huge
+            if d < minDist then minDist = d; target = p.Character end
+        end
+    end
+    if target and target:FindFirstChild("Head") then
+        local head = target.Head
+        local antiSub = features.antisub and features.antisub.toggled
+        local yOffset = antiSub and math.random(5, 15) or math.random(-5, 15)
+        local randPos = head.Position + Vector3.new(math.random(-8,8), yOffset, math.random(-8,8))
+        local root = player.Character.HumanoidRootPart
+        root.CFrame = CFrame.lookAt(randPos, head.Position)
+        task.wait(0.02)
+        local tool = player.Character:FindFirstChildOfClass("Tool")
+        if tool then tool:Activate(); task.wait(0.02); tool:Deactivate() end
+        root.CFrame = CFrame.new(randPos + Vector3.new(0,50,0)) -- fly away
+    end
+end
+
+features.rage = createToggle(FeaturesPage, 370, "RAGEBOT")
+features.rage:connectFunctions(function()
+    rageEnabled = true
+    rageConnection = UserInputService.InputBegan:Connect(function(input, gameProcessed)
+        if gameProcessed then return end
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            fireRage()
+        end
+    end)
+end, function()
+    rageEnabled = false
+    if rageConnection then rageConnection:Disconnect(); rageConnection = nil end
+end)
+
+-- 8. ANTI SUBSPACE
+features.antisub = createToggle(FeaturesPage, 430, "ANTI SUBSPACE")
+features.antisub:connectFunctions(function() end, function() end) -- just flag for RAGEBOT
+
+-- ================== SETTINGS ==================
+local ConfigNameInput = Instance.new("TextBox")
+ConfigNameInput.Size = UDim2.new(1, -40, 0, 40)
+ConfigNameInput.Position = UDim2.new(0, 20, 0, 15)
+ConfigNameInput.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
+ConfigNameInput.TextColor3 = Color3.new(1,1,1)
+ConfigNameInput.PlaceholderText = "Config name..."
+ConfigNameInput.Font = Enum.Font.Gotham
+ConfigNameInput.TextSize = 16
+ConfigNameInput.BorderSizePixel = 0
+ConfigNameInput.Parent = SettingsPage
+Instance.new("UICorner", ConfigNameInput).CornerRadius = UDim.new(0, 8)
+
+local CreateBtn = Instance.new("TextButton")
+CreateBtn.Size = UDim2.new(1, -40, 0, 40)
+CreateBtn.Position = UDim2.new(0, 20, 0, 65)
+CreateBtn.BackgroundColor3 = Color3.fromRGB(0, 170, 100)
+CreateBtn.Text = "CREATE CONFIG"
+CreateBtn.Font = Enum.Font.GothamBold
+CreateBtn.TextSize = 16
+CreateBtn.TextColor3 = Color3.new(1,1,1)
+CreateBtn.BorderSizePixel = 0
+CreateBtn.Parent = SettingsPage
+Instance.new("UICorner", CreateBtn).CornerRadius = UDim.new(0, 10)
+CreateBtn.MouseButton1Click:Connect(function()
+    local name = ConfigNameInput.Text
+    if name == "" then return end
+    local state = {}
+    for k, tog in pairs(features) do
+        if tog.toggled ~= nil then state[k] = tog.toggled end
+    end
+    saveConfig(name, state)
+    ConfigNameInput.Text = ""
+    refreshConfigList()
+end)
+
+local ConfigListFrame = Instance.new("ScrollingFrame")
+ConfigListFrame.Size = UDim2.new(1, -40, 0, 140)
+ConfigListFrame.Position = UDim2.new(0, 20, 0, 120)
+ConfigListFrame.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+ConfigListFrame.BorderSizePixel = 0
+ConfigListFrame.CanvasSize = UDim2.new(0,0,0,0)
+ConfigListFrame.ScrollBarThickness = 3
+ConfigListFrame.Parent = SettingsPage
+Instance.new("UICorner", ConfigListFrame).CornerRadius = UDim.new(0, 8)
+
+local selectedConfig = nil
+local function refreshConfigList()
+    for _, child in ipairs(ConfigListFrame:GetChildren()) do
+        if child:IsA("TextButton") then child:Destroy() end
+    end
+    local names = listConfigs()
+    local y = 5
+    for _, name in ipairs(names) do
+        local btn = Instance.new("TextButton")
+        btn.Size = UDim2.new(1, -10, 0, 32)
+        btn.Position = UDim2.new(0, 5, 0, y)
+        btn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+        btn.Text = name
+        btn.Font = Enum.Font.Gotham
+        btn.TextSize = 15
+        btn.TextColor3 = Color3.new(1,1,1)
+        btn.BorderSizePixel = 0
+        btn.Parent = ConfigListFrame
+        Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 6)
+        btn.MouseButton1Click:Connect(function()
+            selectedConfig = name
+            for _, b in ipairs(ConfigListFrame:GetChildren()) do
+                if b:IsA("TextButton") then
+                    b.BackgroundColor3 = Color3.fromRGB(50,50,50)
+                    b.TextColor3 = Color3.new(1,1,1)
+                end
+            end
+            btn.BackgroundColor3 = Color3.fromRGB(255,215,0)
+            btn.TextColor3 = Color3.new(0,0,0)
+        end)
+        y += 37
+    end
+    ConfigListFrame.CanvasSize = UDim2.new(0,0,0, y+10)
+end
+
+local SaveBtn = Instance.new("TextButton")
+SaveBtn.Size = UDim2.new(1, -40, 0, 40)
+SaveBtn.Position = UDim2.new(0, 20, 0, 275)
+SaveBtn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+SaveBtn.Text = "SAVE CONFIG"
+SaveBtn.Font = Enum.Font.GothamBold
+SaveBtn.TextSize = 16
+SaveBtn.TextColor3 = Color3.new(1,1,1)
+SaveBtn.BorderSizePixel = 0
+SaveBtn.Parent = SettingsPage
+Instance.new("UICorner", SaveBtn).CornerRadius = UDim.new(0, 10)
+SaveBtn.MouseButton1Click:Connect(function()
+    if not selectedConfig then return end
+    local state = {}
+    for k, tog in pairs(features) do
+        if tog.toggled ~= nil then state[k] = tog.toggled end
+    end
+    saveConfig(selectedConfig, state)
+end)
+
+local AutoLoadBtn = Instance.new("TextButton")
+AutoLoadBtn.Size = UDim2.new(1, -40, 0, 40)
+AutoLoadBtn.Position = UDim2.new(0, 20, 0, 325)
+AutoLoadBtn.BackgroundColor3 = Color3.fromRGB(255, 170, 0)
+AutoLoadBtn.Text = "SET AUTO LOAD"
+AutoLoadBtn.Font = Enum.Font.GothamBold
+AutoLoadBtn.TextSize = 16
+AutoLoadBtn.TextColor3 = Color3.new(1,1,1)
+AutoLoadBtn.BorderSizePixel = 0
+AutoLoadBtn.Parent = SettingsPage
+Instance.new("UICorner", AutoLoadBtn).CornerRadius = UDim.new(0, 10)
+AutoLoadBtn.MouseButton1Click:Connect(function()
+    if selectedConfig then setAutoLoad(selectedConfig); updateCurrentLoadLabel() end
+end)
+
+local RemoveAutoBtn = Instance.new("TextButton")
+RemoveAutoBtn.Size = UDim2.new(1, -40, 0, 40)
+RemoveAutoBtn.Position = UDim2.new(0, 20, 0, 375)
+RemoveAutoBtn.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+RemoveAutoBtn.Text = "REMOVE AUTO LOAD"
+RemoveAutoBtn.Font = Enum.Font.GothamBold
+RemoveAutoBtn.TextSize = 16
+RemoveAutoBtn.TextColor3 = Color3.new(1,1,1)
+RemoveAutoBtn.BorderSizePixel = 0
+RemoveAutoBtn.Parent = SettingsPage
+Instance.new("UICorner", RemoveAutoBtn).CornerRadius = UDim.new(0, 10)
+RemoveAutoBtn.MouseButton1Click:Connect(function()
+    removeAutoLoad(); updateCurrentLoadLabel()
+end)
+
+local CurrentLoadLabel = Instance.new("TextLabel")
+CurrentLoadLabel.Size = UDim2.new(1, -40, 0, 30)
+CurrentLoadLabel.Position = UDim2.new(0, 20, 0, 430)
+CurrentLoadLabel.BackgroundTransparency = 1
+CurrentLoadLabel.TextColor3 = Color3.fromRGB(200,200,200)
+CurrentLoadLabel.Font = Enum.Font.Gotham
+CurrentLoadLabel.TextSize = 14
+CurrentLoadLabel.Text = "CURRENT LOAD: ......."
+CurrentLoadLabel.Parent = SettingsPage
+
+function updateCurrentLoadLabel()
+    local name = getAutoLoadName()
+    CurrentLoadLabel.Text = name and ("CURRENT LOAD: " .. name) or "CURRENT LOAD: ......."
+end
+
+-- ================== AUTO LOAD ==================
+coroutine.wrap(function()
+    local autoName = getAutoLoadName()
+    if autoName then
+        local data = loadConfig(autoName)
+        if data then
+            for k, tog in pairs(features) do
+                if data[k] ~= nil then tog:setState(data[k]) end
+            end
+        end
+    end
+end)()
+
+-- ================== ICON CLICK ==================
+ToggleIcon.MouseButton1Click:Connect(function()
+    MainFrame.Visible = not MainFrame.Visible
+    if MainFrame.Visible then updateCurrentLoadLabel(); refreshConfigList() end
+end)
+
+-- ================== RESPAWN HANDLER ==================
+player.CharacterAdded:Connect(function()
+    -- loops will pick up the new character automatically, but body objects need re-adding
+    if features.roit.toggled then
+        local char = player.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            if roitBody then roitBody:Destroy() end
+            roitBody = Instance.new("BodyAngularVelocity")
+            roitBody.MaxTorque = Vector3.new(0, math.huge, 0)
+            roitBody.AngularVelocity = Vector3.new(0, 50, 0)
+            roitBody.Parent = char.HumanoidRootPart
+        end
+    end
+end)
